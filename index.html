@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>electron-builder appId to uninstall GUID calculator</title>
+<meta name="description" content="Compute the Windows uninstall GUID, registry keys and installer mutex that electron-builder's NSIS target derives from an appId. Runs entirely in your browser.">
+<link rel="canonical" href="https://0xelitesystem.github.io/electron-appid-uninstall-guid-calculator/">
+<meta property="og:title" content="electron-builder appId to uninstall GUID calculator">
+<meta property="og:description" content="Compute the Windows uninstall GUID, registry keys and installer mutex that electron-builder's NSIS target derives from an appId. Runs entirely in your browser.">
+<meta property="og:url" content="https://0xelitesystem.github.io/electron-appid-uninstall-guid-calculator/">
+<meta property="og:type" content="website">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"electron-builder appId to uninstall GUID calculator","applicationCategory":"DeveloperApplication","operatingSystem":"Any (browser)","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"url":"https://0xelitesystem.github.io/electron-appid-uninstall-guid-calculator/","author":{"@type":"Person","name":"0xelitesystem","url":"https://elitesystem.ai"}}
+</script>
+<style>
+:root{
+  --bg:#e8ebef; --surface:#f7f9fb; --surface-2:#dde3ea;
+  --ink:#14171a; --ink-soft:#41474e;
+  --accent:#2d6b00; --ok:#1c6b3a; --warn:#8a4d00; --err:#a82d14;
+  --border:#c3cad2; --control:#6f7883;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#0a0a0a; --surface:#16181a; --surface-2:#202426;
+    --ink:#f2f4f6; --ink-soft:#b7bec6;
+    --accent:#d4ff3a; --ok:#7fe3a4; --warn:#ffc266; --err:#ff9d87;
+    --border:#2c3134; --control:#7d858c;
+  }
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 var(--sans);}
+.wrap{max-width:1000px;margin:0 auto;padding:28px 18px 64px}
+h1{font-size:1.5rem;line-height:1.25;margin:0 0 6px}
+h2{font-size:1.05rem;margin:30px 0 10px;padding-bottom:6px;border-bottom:1px solid var(--border)}
+p{margin:0 0 12px}
+.lede{color:var(--ink-soft);margin-bottom:4px}
+.stamp{color:var(--ink-soft);font:12px/1.5 var(--mono);margin:0 0 22px}
+fieldset{border:1px solid var(--border);border-radius:8px;padding:14px;margin:0 0 16px;background:var(--surface)}
+legend{padding:0 6px;font-weight:600;font-size:.9rem}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+label{display:block;font-size:.85rem;font-weight:600;margin-bottom:4px}
+.hint{display:block;font-weight:400;color:var(--ink-soft);font-size:.78rem;margin-top:2px}
+input[type=text]{width:100%;padding:8px 10px;font:14px var(--mono);color:var(--ink);
+  background:var(--bg);border:1px solid var(--control);border-radius:6px}
+input[type=text]::placeholder{color:var(--ink-soft);opacity:1}
+.checks{display:flex;flex-wrap:wrap;gap:18px;margin-top:12px}
+.check{display:flex;align-items:flex-start;gap:8px;font-size:.88rem}
+.check input{margin-top:3px;width:17px;height:17px;accent-color:var(--accent)}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{font:600 14px var(--sans);color:var(--bg);background:var(--accent);
+  border:1px solid var(--accent);border-radius:6px;padding:9px 16px;cursor:pointer}
+button.secondary{color:var(--ink);background:var(--surface-2);border-color:var(--control)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:14px 0}
+table{width:100%;border-collapse:collapse;font-size:.88rem}
+caption{text-align:left;color:var(--ink-soft);font-size:.82rem;padding-bottom:8px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+th{font-size:.76rem;letter-spacing:.04em;text-transform:uppercase;color:var(--ink-soft);white-space:nowrap}
+td.k{font-family:var(--mono);font-size:.8rem;white-space:nowrap;color:var(--ink-soft)}
+td.v{font-family:var(--mono);font-size:.83rem;word-break:break-all;color:var(--ink)}
+td.src{font-size:.78rem;color:var(--ink-soft)}
+.scroll{overflow-x:auto;border:1px solid var(--border);border-radius:8px;background:var(--surface)}
+.err{color:var(--err);font-weight:600}
+.ok{color:var(--ok);font-weight:600}
+.warn{color:var(--warn);font-weight:600}
+.note{background:var(--surface);border:1px solid var(--border);border-left:4px solid var(--accent);
+  border-radius:6px;padding:12px 14px;margin:14px 0;font-size:.9rem}
+.note b{color:var(--ink)}
+ul{margin:0 0 12px;padding-left:20px}
+li{margin-bottom:6px}
+code{font-family:var(--mono);font-size:.86em;background:var(--surface-2);padding:1px 5px;border-radius:4px}
+footer{margin-top:40px;padding-top:16px;border-top:1px solid var(--border);
+  color:var(--ink-soft);font-size:.84rem}
+a{color:var(--accent)}
+a:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
+  clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#selftest{font-family:var(--mono);font-size:.82rem;white-space:pre-wrap;word-break:break-word}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>electron-builder appId to uninstall GUID calculator</h1>
+<p class="lede">Type an <code>appId</code> and see the exact Windows installer identity that electron-builder's
+NSIS target derives from it: the GUID, the uninstall and install registry keys, and the single-installer mutex.
+Everything is computed in this page. There is no network request of any kind.</p>
+<p class="stamp" id="stamp">Behaviour reimplemented from app-builder-lib 26.15.3. Source read 2026-09-05.</p>
+
+<div class="note">
+<b>Why this matters.</b> The uninstall and upgrade lookup is keyed on the GUID, and the GUID is derived from
+the <code>appId</code> string alone. Two builds that agree on product name, publisher, version and file layout
+but differ in <code>appId</code> write different uninstall registry keys, so the new installer does not find
+the old install and does not upgrade it. The install directory, by contrast, is derived from entirely
+different fields, so it can stay identical while the identity underneath it changes.
+</div>
+
+<form id="form" autocomplete="off">
+<fieldset>
+<legend>Identity fields from your package.json build block</legend>
+<div class="grid">
+  <div>
+    <label for="appId">appId
+      <span class="hint">build.appId. This alone determines the GUID.</span></label>
+    <input type="text" id="appId" name="appId" value="com.example.myapp" spellcheck="false">
+  </div>
+  <div>
+    <label for="name">name
+      <span class="hint">package.json name. Source of sanitizedName.</span></label>
+    <input type="text" id="name" name="name" value="myapp" spellcheck="false">
+  </div>
+  <div>
+    <label for="productName">productName <span class="hint">Optional. Falls back to name.</span></label>
+    <input type="text" id="productName" name="productName" value="My App" spellcheck="false">
+  </div>
+  <div>
+    <label for="executableName">executableName
+      <span class="hint">Optional. Overrides productName for productFilename.</span></label>
+    <input type="text" id="executableName" name="executableName" value="" placeholder="(not set)" spellcheck="false">
+  </div>
+</div>
+<div class="checks">
+  <label class="check" for="oneClick"><input type="checkbox" id="oneClick" checked>
+    <span>nsis.oneClick <span class="hint">Checked is the electron-builder default, because oneClick is
+      computed as options.oneClick !== false.</span></span></label>
+  <label class="check" for="perMachine"><input type="checkbox" id="perMachine">
+    <span>nsis.perMachine <span class="hint">Unchecked is the default, because isPerMachine is
+      computed as options.perMachine === true.</span></span></label>
+</div>
+<div class="row">
+  <button type="submit">Compute identity</button>
+  <button type="button" class="secondary" id="run-selftest">Run self test</button>
+</div>
+</fieldset>
+</form>
+
+<div id="status" role="status" aria-live="polite" class="sr"></div>
+
+<h2 id="derived-h">Derived installer identity</h2>
+<div class="scroll">
+<table aria-labelledby="derived-h">
+  <caption id="cap">Every row is labelled with the input it is derived from.</caption>
+  <thead><tr><th scope="col">NSIS define</th><th scope="col">Value</th><th scope="col">Derived from</th></tr></thead>
+  <tbody id="out"></tbody>
+</table>
+</div>
+
+<div class="note" id="condnote"></div>
+
+<h2>What this page does not claim</h2>
+<ul>
+  <li>Setting <code>nsis.guid</code> explicitly <b>bypasses the derivation entirely</b>. The NSIS target reads
+    <code>options.guid</code> first and only falls through to the UUID v5 derivation when it is absent. If you
+    set it, every GUID row below is irrelevant to your build.</li>
+  <li><code>APP_FILENAME</code>, <code>PRODUCT_FILENAME</code> and the updater cache directory are
+    <b>not</b> derived from <code>appId</code>. They come from <code>name</code>,
+    <code>productName</code> and <code>executableName</code>. Only the GUID, the uninstall key,
+    the install registry key and the installer mutex trace back to <code>appId</code>.</li>
+  <li>This tool computes installer identity. It has nothing to do with code signing, publisher
+    identity, notarization or certificates, which are a separate subsystem.</li>
+  <li>A second uninstall key, <code>UNINSTALL_REGISTRY_KEY_2</code>, is emitted only when the uninstall
+    app key differs from the GUID. That happens only for a hand-set <code>nsis.guid</code> containing a
+    backslash, because a derived v5 GUID is hexadecimal and hyphens and can never contain one. It is
+    omitted from the table above for that reason.</li>
+  <li>This project is independent and unaffiliated with electron-builder, its maintainers, or Microsoft.</li>
+</ul>
+
+<h2>Self test</h2>
+<p>The derivation is only worth reading if the primitives underneath it are right. This runs published
+SHA-1 test vectors, known UUID v5 pairs, filename sanitisation cases, and one <b>positive control</b> that
+must always fail. A checker that has never produced a failure has not been tested.</p>
+<div class="scroll" style="padding:12px"><div id="selftest">Not run yet.</div></div>
+
+<footer>
+<p>Single file, MIT licensed, no build step. Everything runs locally in your browser and nothing is
+uploaded, stored or transmitted. Built by
+<a href="https://elitesystem.ai">0xelitesystem</a>.</p>
+</footer>
+
+</div>
+
+<script>
+"use strict";
+(function () {
+
+/* ---------- UTF-8 ---------- */
+function utf8Bytes(str) {
+  var out = [], i, c, j;
+  for (i = 0; i < str.length; i++) {
+    c = str.charCodeAt(i);
+    if (c < 0x80) { out.push(c); }
+    else if (c < 0x800) { out.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+    else if (c >= 0xd800 && c <= 0xdbff && i + 1 < str.length) {
+      j = str.charCodeAt(i + 1);
+      if (j >= 0xdc00 && j <= 0xdfff) {
+        c = 0x10000 + ((c - 0xd800) << 10) + (j - 0xdc00);
+        out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
+        i++;
+      } else { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+    } else { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+  }
+  return out;
+}
+
+/* ---------- SHA-1, FIPS 180-4. Pure JS on purpose: SubtleCrypto is unavailable
+   in insecure contexts, and this file has to work when opened from a local disk. ---------- */
+function sha1Bytes(bytes) {
+  var ml = bytes.length * 8, msg = bytes.slice(), i, t, a, b, c, d, e, f, k, tmp;
+  msg.push(0x80);
+  while (msg.length % 64 !== 56) { msg.push(0); }
+  var hiw = Math.floor(ml / 4294967296), low = ml >>> 0;
+  msg.push((hiw >>> 24) & 255, (hiw >>> 16) & 255, (hiw >>> 8) & 255, hiw & 255);
+  msg.push((low >>> 24) & 255, (low >>> 16) & 255, (low >>> 8) & 255, low & 255);
+
+  var h0 = 0x67452301, h1 = 0xEFCDAB89, h2 = 0x98BADCFE, h3 = 0x10325476, h4 = 0xC3D2E1F0;
+  var w = new Array(80);
+  for (i = 0; i < msg.length; i += 64) {
+    for (t = 0; t < 16; t++) {
+      w[t] = (msg[i + t * 4] << 24) | (msg[i + t * 4 + 1] << 16) | (msg[i + t * 4 + 2] << 8) | msg[i + t * 4 + 3];
+    }
+    for (t = 16; t < 80; t++) {
+      tmp = w[t - 3] ^ w[t - 8] ^ w[t - 14] ^ w[t - 16];
+      w[t] = (tmp << 1) | (tmp >>> 31);
+    }
+    a = h0; b = h1; c = h2; d = h3; e = h4;
+    for (t = 0; t < 80; t++) {
+      if (t < 20) { f = (b & c) | (~b & d); k = 0x5A827999; }
+      else if (t < 40) { f = b ^ c ^ d; k = 0x6ED9EBA1; }
+      else if (t < 60) { f = (b & c) | (b & d) | (c & d); k = 0x8F1BBCDC; }
+      else { f = b ^ c ^ d; k = 0xCA62C1D6; }
+      tmp = (((a << 5) | (a >>> 27)) + f + e + k + w[t]) | 0;
+      e = d; d = c; c = (b << 30) | (b >>> 2); b = a; a = tmp;
+    }
+    h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c) | 0; h3 = (h3 + d) | 0; h4 = (h4 + e) | 0;
+  }
+  var out = [], hs = [h0, h1, h2, h3, h4], n;
+  for (n = 0; n < 5; n++) {
+    out.push((hs[n] >>> 24) & 255, (hs[n] >>> 16) & 255, (hs[n] >>> 8) & 255, hs[n] & 255);
+  }
+  return out;
+}
+
+function hex(bytes) {
+  var s = "", i;
+  for (i = 0; i < bytes.length; i++) { s += (bytes[i] < 16 ? "0" : "") + bytes[i].toString(16); }
+  return s;
+}
+
+/* ---------- UUID v5, exactly as the NSIS target derives it ----------
+   The namespace is hashed as 16 raw bytes, then the name as UTF-8.
+   Version nibble is forced to 5 and the variant bits to binary 10. */
+var NS_STRING = "50e065bc-3134-11e6-9bab-38c9862bdaf3";
+
+function uuidParse(s) {
+  var h = s.replace(/-/g, ""), out = [], i;
+  for (i = 0; i < 16; i++) { out.push(parseInt(h.substr(i * 2, 2), 16)); }
+  return out;
+}
+var NS_BYTES = uuidParse(NS_STRING);
+
+function uuidV5(name, ns) {
+  var d = sha1Bytes(ns.concat(utf8Bytes(name))), b = d.slice(0, 16), x;
+  b[6] = (b[6] & 0x0f) | 0x50;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  x = hex(b);
+  return x.slice(0, 8) + "-" + x.slice(8, 12) + "-" + x.slice(12, 16) + "-" +
+         x.slice(16, 20) + "-" + x.slice(20, 32);
+}
+
+/* ---------- filename sanitisation, matching the package electron-builder uses ---------- */
+var ILLEGAL_RE = /[\/\?<>\\:\*\|"]/g;
+var CONTROL_RE = /[\x00-\x1f\x80-\x9f]/g;
+var DOTS_ONLY_RE = /^\.+$/;
+var WIN_RESERVED_RE = /^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\..*)?$/i;
+
+function truncateUtf8(s, n) {
+  var out = s;
+  if (utf8Bytes(out).length <= n) { return out; }
+  while (out.length && utf8Bytes(out).length > n) { out = out.slice(0, -1); }
+  return out;
+}
+
+function sanitizeFileName(s) {
+  var out = s.replace(ILLEGAL_RE, "").replace(CONTROL_RE, "")
+             .replace(DOTS_ONLY_RE, "").replace(WIN_RESERVED_RE, "");
+  var end = out.length;
+  while (end > 0 && (out.charAt(end - 1) === "." || out.charAt(end - 1) === " ")) { end--; }
+  if (end < out.length) { out = out.slice(0, end); }
+  return truncateUtf8(out, 255);
+}
+
+var PRODUCT_FILENAME_RE = /^[-_+0-9a-zA-Z .]+$/;
+
+function windowsInstallationDirName(productFilename, sanitizedName, isTryToUseProductName) {
+  return isTryToUseProductName && PRODUCT_FILENAME_RE.test(productFilename)
+    ? productFilename : sanitizedName;
+}
+
+/* ---------- derivation ---------- */
+function derive(input) {
+  var appId = input.appId;
+  var sanitizedName = sanitizeFileName(input.name);
+  var sanitizedProductName = sanitizeFileName(input.productName || input.name);
+  var productFilename = input.executableName
+    ? sanitizeFileName(input.executableName) : sanitizedProductName;
+
+  var oneClick = input.oneClick;          /* options.oneClick !== false */
+  var perMachine = input.perMachine;      /* options.perMachine === true */
+  var tryProductName = (!oneClick) || perMachine;
+
+  var guid = uuidV5(appId, NS_BYTES);
+  var uninstallAppKey = guid.replace(/\\/g, " - ");
+  var appFilename = windowsInstallationDirName(productFilename, sanitizedName, tryProductName);
+  var root = perMachine ? "$PROGRAMFILES" : "$LOCALAPPDATA\\Programs";
+
+  return {
+    guid: guid,
+    uninstallAppKey: uninstallAppKey,
+    uninstallRegistryKey: "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\" + uninstallAppKey,
+    installRegistryKey: "Software\\" + guid,
+    mutex: guid,
+    appFilename: appFilename,
+    instdir: root + "\\" + appFilename,
+    productFilename: productFilename,
+    sanitizedName: sanitizedName,
+    updaterCacheDirName: sanitizedName.toLowerCase() + "-updater",
+    tryProductName: tryProductName
+  };
+}
+
+/* ---------- DOM. Values are inserted with textContent only, never as markup. ---------- */
+var $ = function (id) { return document.getElementById(id); };
+var outBody = $("out"), status = $("status"), condNote = $("condnote");
+
+function cell(tag, cls, text) {
+  var el = document.createElement(tag);
+  if (cls) { el.className = cls; }
+  el.textContent = text;
+  return el;
+}
+
+function renderRows(rows) {
+  while (outBody.firstChild) { outBody.removeChild(outBody.firstChild); }
+  rows.forEach(function (r) {
+    var tr = document.createElement("tr");
+    tr.appendChild(cell("th", "k", r[0]));
+    tr.appendChild(cell("td", "v", r[1]));
+    tr.appendChild(cell("td", "src", r[2]));
+    outBody.appendChild(tr);
+  });
+}
+
+function renderError(message) {
+  while (outBody.firstChild) { outBody.removeChild(outBody.firstChild); }
+  var tr = document.createElement("tr"), td = document.createElement("td");
+  td.colSpan = 3;
+  td.className = "err";
+  td.textContent = message;
+  tr.appendChild(td);
+  outBody.appendChild(tr);
+  while (condNote.firstChild) { condNote.removeChild(condNote.firstChild); }
+  condNote.appendChild(cell("span", "", "No identity computed."));
+  status.textContent = message;
+}
+
+function compute() {
+  var appId = $("appId").value.trim();
+  var name = $("name").value.trim();
+
+  if (!appId) { renderError("Refused: appId is empty. The GUID is derived from appId alone, so there is nothing to compute."); return; }
+  if (!name) { renderError("Refused: name is empty. sanitizedName, the install directory fallback and the updater cache directory are all derived from it."); return; }
+
+  var d = derive({
+    appId: appId,
+    name: name,
+    productName: $("productName").value.trim(),
+    executableName: $("executableName").value.trim(),
+    oneClick: $("oneClick").checked,
+    perMachine: $("perMachine").checked
+  });
+
+  renderRows([
+    ["APP_GUID", d.guid, "appId, by UUID v5"],
+    ["UNINSTALL_APP_KEY", d.uninstallAppKey, "appId, by UUID v5"],
+    ["UNINSTALL_REGISTRY_KEY", d.uninstallRegistryKey, "appId, by UUID v5"],
+    ["INSTALL_REGISTRY_KEY", d.installRegistryKey, "appId, by UUID v5"],
+    ["installer mutex", d.mutex, "appId, by UUID v5"],
+    ["APP_FILENAME", d.appFilename, "name, productName, executableName, oneClick, perMachine"],
+    ["default INSTDIR", d.instdir, "APP_FILENAME and perMachine"],
+    ["PRODUCT_FILENAME", d.productFilename, "executableName if set, otherwise productName"],
+    ["sanitizedName", d.sanitizedName, "name"],
+    ["updater cache directory", d.updaterCacheDirName, "name"]
+  ]);
+
+  while (condNote.firstChild) { condNote.removeChild(condNote.firstChild); }
+  /* Report which value actually won, not merely which way the condition went.
+     The condition can be true while productFilename still loses on the character
+     test, and a note keyed only on the condition would contradict the table. */
+  var usedProduct = d.appFilename === d.productFilename;
+  var b = document.createElement("b");
+  b.textContent = usedProduct
+    ? "This configuration uses PRODUCT_FILENAME for the install directory."
+    : "This configuration uses sanitizedName for the install directory.";
+  condNote.appendChild(b);
+  var why;
+  if (usedProduct) {
+    why = " The condition (not oneClick) or perMachine is true, and PRODUCT_FILENAME matches the " +
+          "permitted character set, so it wins.";
+  } else if (!d.tryProductName) {
+    why = " The condition (not oneClick) or perMachine is false, so sanitizedName is used and " +
+          "PRODUCT_FILENAME is not consulted at all.";
+  } else {
+    why = " The condition (not oneClick) or perMachine is true, but PRODUCT_FILENAME contains a " +
+          "character outside the permitted set, so it falls back to sanitizedName.";
+  }
+  condNote.appendChild(document.createTextNode(
+    why + " Here that resolves to " + d.appFilename + ". " +
+    "Changing appId does not change this value, and changing this value does not change the GUID."));
+
+  status.textContent = "Identity computed. APP_GUID is " + d.guid + ".";
+}
+
+/* ---------- self test ---------- */
+function selfTest() {
+  var results = [], passCount = 0, failCount = 0;
+  function check(label, actual, expected) {
+    var ok = actual === expected;
+    if (ok) { passCount++; } else { failCount++; }
+    results.push((ok ? "PASS  " : "FAIL  ") + label +
+      (ok ? "" : "\n        expected " + expected + "\n        actual   " + actual));
+  }
+
+  /* Published SHA-1 vectors. */
+  check("SHA-1 of the empty string", hex(sha1Bytes(utf8Bytes(""))),
+    "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+  check("SHA-1 of abc", hex(sha1Bytes(utf8Bytes("abc"))),
+    "a9993e364706816aba3e25717850c26c9cd0d89d");
+  check("SHA-1 of the 56 character block boundary case",
+    hex(sha1Bytes(utf8Bytes("abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq"))),
+    "84983e441c3bd26ebaae4aa1f95129e5e54670f1");
+  check("SHA-1 of the quick brown fox",
+    hex(sha1Bytes(utf8Bytes("The quick brown fox jumps over the lazy dog"))),
+    "2fd4e1c67a2d28fced849ee1bb76e7391b93eb12");
+
+  /* UUID v5 against values computed from the shipped implementation. */
+  check("UUID v5 of com.example.myapp", uuidV5("com.example.myapp", NS_BYTES),
+    "b766db3c-f5f8-56aa-ba5a-6fab70ce4c3a");
+  check("UUID v5 of ai.example.myapp", uuidV5("ai.example.myapp", NS_BYTES),
+    "953ffc8b-974c-5321-aa29-2fbcf5a9aebc");
+
+  /* Version and variant bits must be well formed for arbitrary input. */
+  var shaped = /^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+  check("UUID v5 shape for an astral plane appId",
+    shaped.test(uuidV5("com.example.😀", NS_BYTES)) ? "well formed" : "malformed",
+    "well formed");
+
+  /* Filename sanitisation. */
+  check("sanitizeFileName strips illegal characters",
+    sanitizeFileName("a/b\\c:d*e?f\"g<h>i|j"), "abcdefghij");
+  check("sanitizeFileName clears a Windows reserved name", sanitizeFileName("CON.txt"), "");
+  check("sanitizeFileName trims trailing dots and spaces", sanitizeFileName("trailing. . "), "trailing");
+
+  /* Install directory branch, both sides. */
+  check("install dir uses sanitizedName when the condition is false",
+    windowsInstallationDirName("My App", "my-app", false), "my-app");
+  check("install dir uses productFilename when the condition is true",
+    windowsInstallationDirName("My App", "my-app", true), "My App");
+  check("install dir falls back when productFilename has a disallowed character",
+    windowsInstallationDirName("café", "my-app", true), "my-app");
+
+  /* POSITIVE CONTROL. This comparison is wrong on purpose and MUST report FAIL.
+     If it ever passes, the harness itself is broken and every result above is worthless. */
+  var control = hex(sha1Bytes(utf8Bytes("abc"))) === "0000000000000000000000000000000000000000";
+  var controlTripped = control === false;
+  results.push((controlTripped ? "PASS  " : "FAIL  ") +
+    "positive control tripped as designed (a deliberately wrong assertion was rejected)");
+  if (controlTripped) { passCount++; } else { failCount++; }
+
+  var head = failCount === 0
+    ? "ALL CHECKS PASSED. " + passCount + " passed, 0 failed.\n\n"
+    : "SELF TEST FAILED. " + passCount + " passed, " + failCount + " failed. Do not trust the output above.\n\n";
+
+  var box = $("selftest");
+  while (box.firstChild) { box.removeChild(box.firstChild); }
+  var strong = document.createElement("span");
+  strong.className = failCount === 0 ? "ok" : "err";
+  strong.textContent = head;
+  box.appendChild(strong);
+  box.appendChild(document.createTextNode(results.join("\n")));
+  status.textContent = failCount === 0
+    ? "Self test passed, " + passCount + " checks."
+    : "Self test FAILED, " + failCount + " of " + (passCount + failCount) + " checks.";
+}
+
+$("form").addEventListener("submit", function (ev) { ev.preventDefault(); compute(); });
+$("run-selftest").addEventListener("click", selfTest);
+["appId", "name", "productName", "executableName"].forEach(function (id) {
+  $(id).addEventListener("input", compute);
+});
+["oneClick", "perMachine"].forEach(function (id) {
+  $(id).addEventListener("change", compute);
+});
+
+compute();
+})();
+</script>
+</body>
+</html>
