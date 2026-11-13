@@ -119,4 +119,4 @@ its maintainers, Microsoft, or any other named party.
 
 ## License
 
-MIT. Copyright (c) 2026 0xelitesystem.
+MIT. Copyright (c) 2026 RBL Industries LLC.
